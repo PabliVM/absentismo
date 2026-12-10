@@ -225,7 +225,7 @@ function renderListadoJugadores(container) {
         const rows = jugadores.map(p => {
           if (p.id === editingPlayerId) {
             return `
-              <div class="player-row" data-edit-row="${p.id}">
+              <div class="player-row" data-edit-row="${p.id}" style="grid-template-columns:1fr 1fr auto">
                 <div style="display:flex;flex-direction:column;gap:4px">
                   <input class="input" id="edit-nombre-${p.id}" value="${safeText(p.nombre)}">
                   <select class="select" id="edit-equipo-${p.id}">${TEAMS.map(t => `<option value="${safeText(t)}" ${t === p.equipo ? 'selected' : ''}>${safeText(t)}</option>`).join('')}</select>
