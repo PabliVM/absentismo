@@ -218,6 +218,7 @@ function renderListadoJugadores(container) {
     </button>
   `).join('');
 
+  
   const listaHtml = porEquipo.length === 0
     ? '<div class="card card-lg">Sin jugadores en este filtro.</div>'
     : porEquipo.map(({ equipo, jugadores }) => {
