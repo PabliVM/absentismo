@@ -6,7 +6,7 @@ import { initFirebase, watchAuth, login, logout, resetPassword, listenCollection
   from './firebase-service.js';
 import { isFirebaseUnconfigured } from './firebase-config.js';
 import { renderHeader }           from './render-header.js';
-import { renderTabs }             from './render-tabs.js';
+import { renderTabs, switchTab }  from './render-tabs.js';
 import { renderFooter }           from './render-footer.js';
 import { TABS, TEAMS, MESES, LOGO_PATH } from './constants.js';
 import { state }                  from './state.js';
@@ -240,7 +240,7 @@ function renderListadoJugadores(container) {
           }
           return `
             <div class="player-row">
-              <div class="ellipsis">${safeText(p.nombre)}</div>
+              <div class="ellipsis"><span data-open-ficha="${p.id}" style="cursor:pointer;color:#2563eb" title="Ver ficha">${safeText(p.nombre)}</span></div>
               <div class="ellipsis">${safeText(p.curso)}</div>
               <div style="white-space:nowrap;text-align:right">
                 <button class="icon-btn-subtle" data-edit-player="${p.id}" title="Editar">✏️</button>
@@ -769,7 +769,7 @@ function renderCalendarioGeneral(container) {
         const fg = c.tipo === 'ausencia' ? '#fff' : '#374151';
         return `<td style="text-align:center;background:${bg};color:${fg};font-size:9px;font-weight:700">${c.texto}</td>`;
       }).join('');
-      return `<tr><td class="cal-name-col">${safeText(p.nombre)}</td>${cells}</tr>`;
+      return `<tr><td class="cal-name-col"><span data-open-ficha="${p.id}" style="cursor:pointer;color:#2563eb" title="Ver ficha">${safeText(p.nombre)}</span></td>${cells}</tr>`;
     }).join('');
 
     return `
@@ -1121,7 +1121,22 @@ function renderActivePanel() {
   if (panel) RENDERERS[state.activeTab]?.(panel);
 }
 
+function abrirFichaJugador(id) {
+  if (!data.players.some(p => p.id === id)) return;
+  informesView = 'individual';
+  fichaEquipoFiltro = 'todos';
+  jugadorSeleccionado = id;
+  editingAbsenceId = null;
+  if (state.activeTab === 'informes') renderActivePanel();
+  else switchTab('informes');
+  window.scrollTo(0, 0);
+}
+
 function setupEvents() {
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-open-ficha]');
+    if (el) abrirFichaJugador(el.dataset.openFicha);
+  });
   document.addEventListener('rm:tab-changed', e => {
     const panel = document.querySelector(`.tab-panel[data-tab="${e.detail}"]`);
     if (panel) RENDERERS[e.detail]?.(panel);
