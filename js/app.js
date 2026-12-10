@@ -226,7 +226,10 @@ function renderListadoJugadores(container) {
           if (p.id === editingPlayerId) {
             return `
               <div class="player-row" data-edit-row="${p.id}">
-                <input class="input" id="edit-nombre-${p.id}" value="${safeText(p.nombre)}">
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <input class="input" id="edit-nombre-${p.id}" value="${safeText(p.nombre)}">
+                  <select class="select" id="edit-equipo-${p.id}">${TEAMS.map(t => `<option value="${safeText(t)}" ${t === p.equipo ? 'selected' : ''}>${safeText(t)}</option>`).join('')}</select>
+                </div>
                 <input class="input" id="edit-curso-${p.id}" value="${safeText(p.curso)}">
                 <div style="white-space:nowrap;text-align:right">
                   <button class="btn btn-primary btn-sm" data-save-player="${p.id}">Guardar</button>
@@ -324,9 +327,11 @@ function renderAltaJugadores(container) {
 async function onSavePlayer(id, container, refresh) {
   const nombre = document.getElementById(`edit-nombre-${id}`).value.trim();
   const curso  = document.getElementById(`edit-curso-${id}`).value.trim();
+  const equipo = document.getElementById(`edit-equipo-${id}`).value;
   if (!nombre || !curso) { showError('Nombre y curso son obligatorios.'); return; }
+  if (!TEAMS.includes(equipo)) { showError('Equipo no válido.'); return; }
   try {
-    await updateDocument('players', id, { nombre, curso });
+    await updateDocument('players', id, { nombre, curso, equipo });
     showSuccess('Jugador actualizado.');
     editingPlayerId = null;
   } catch (err) { showError('Error: ' + err.message); }
