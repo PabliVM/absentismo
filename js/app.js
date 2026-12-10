@@ -218,7 +218,6 @@ function renderListadoJugadores(container) {
     </button>
   `).join('');
 
-  
   const listaHtml = porEquipo.length === 0
     ? '<div class="card card-lg">Sin jugadores en este filtro.</div>'
     : porEquipo.map(({ equipo, jugadores }) => {
@@ -299,6 +298,9 @@ function renderListadoJugadores(container) {
 
 function renderAltaJugadores(container) {
   const teamOpts = TEAMS.map(t => `<option value="${t}">${t}</option>`).join('');
+  const playerOpts = '<option value="">— Selecciona —</option>' + data.players.slice()
+    .sort((x, y) => x.nombre.localeCompare(y.nombre))
+    .map(p => `<option value="${p.id}">${safeText(p.nombre)} — ${safeText(p.equipo)}</option>`).join('');
 
   container.innerHTML = `
     <div class="card card-lg" style="margin-bottom:16px">
@@ -319,10 +321,19 @@ function renderAltaJugadores(container) {
       </div>
       <button class="btn btn-primary" id="btn-alta-lista">Añadir lista</button>
     </div>
+
+    <div class="card card-lg" style="margin-top:16px">
+      <div class="card-title">Unificar jugador duplicado</div>
+      <div class="card-body">Pasa las ausencias del duplicado al jugador que se conserva. Si los dos tienen ausencia el mismo día, se queda la del que se conserva. Después se elimina el duplicado.</div>
+      <div class="field-group" style="margin-top:8px"><label class="label">Conservar</label><select class="select" id="uni-conservar">${playerOpts}</select></div>
+      <div class="field-group"><label class="label">Duplicado (se elimina)</label><select class="select" id="uni-duplicado">${playerOpts}</select></div>
+      <button class="btn btn-primary" id="btn-unificar">Unificar</button>
+    </div>
   `;
 
   document.getElementById('form-jugador-unico').addEventListener('submit', onSubmitJugadorUnico);
   document.getElementById('btn-alta-lista').addEventListener('click', onAltaLista);
+  document.getElementById('btn-unificar').addEventListener('click', onUnificarJugadores);
 }
 
 async function onSavePlayer(id, container, refresh) {
@@ -376,6 +387,31 @@ async function onAltaLista() {
     showSuccess(`${validos.length} jugador(es) añadido(s).`);
     document.getElementById('ju-lista').value = '';
   } catch (err) { showError('Error: ' + err.message); }
+}
+
+async function onUnificarJugadores() {
+  const keepId = document.getElementById('uni-conservar').value;
+  const dupId  = document.getElementById('uni-duplicado').value;
+  if (!keepId || !dupId) { showError('Selecciona los dos jugadores.'); return; }
+  if (keepId === dupId)  { showError('Elige dos jugadores distintos.'); return; }
+  const keep = data.players.find(p => p.id === keepId);
+  const dup  = data.players.find(p => p.id === dupId);
+  const fechasKeep = new Set(data.absences.filter(a => a.playerId === keepId).map(a => a.fecha));
+  const absDup = data.absences.filter(a => a.playerId === dupId);
+  const repetidas = absDup.filter(a => fechasKeep.has(a.fecha));
+  const mover     = absDup.filter(a => !fechasKeep.has(a.fecha));
+  // Duplicados internos del propio duplicado en un mismo día: mover solo uno
+  const vistos = new Set();
+  const moverUnicas = [], repetidasInternas = [];
+  for (const a of mover) { if (vistos.has(a.fecha)) repetidasInternas.push(a); else { vistos.add(a.fecha); moverUnicas.push(a); } }
+  const borrar = [...repetidas, ...repetidasInternas];
+  if (!confirm(`Conservar: ${keep.nombre} (${keep.equipo})\nEliminar: ${dup.nombre} (${dup.equipo})\n\nAusencias a mover: ${moverUnicas.length}\nAusencias repetidas a borrar: ${borrar.length}\n\n¿Continuar?`)) return;
+  try {
+    for (const a of moverUnicas) await updateDocument('absences', a.id, { playerId: keepId });
+    for (const a of borrar)      await deleteDocument('absences', a.id);
+    await deleteDocument('players', dupId);
+    showSuccess(`Unificado: ${moverUnicas.length} movidas, ${borrar.length} repetidas borradas.`);
+  } catch (err) { showError('Error al unificar: ' + err.message); }
 }
 
 async function onDeletePlayer(id) {
